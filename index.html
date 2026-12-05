@@ -3,708 +3,1575 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Docker + LocalStack — run AWS on your laptop</title>
-    <meta name="description" content="A ready-to-run Docker Compose setup for LocalStack — spin up a local AWS cloud with one command and auto-provision your resources from init scripts. No AWS account, no cloud bill." />
-    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%90%B3%3C/text%3E%3C/svg%3E" />
-    <meta property="og:title" content="Docker + LocalStack" />
-    <meta property="og:description" content="Run a local AWS cloud with one Docker Compose command and auto-provision resources from init scripts." />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
+    />
+    <title>Docker LocalStack: S3 and SQS on your laptop, ready on boot</title>
+    <meta
+      name="description"
+      content="A small Docker setup for LocalStack that boots S3 and SQS on localhost:4566 and creates your buckets and queues automatically on startup, with persistence."
+    />
+    <meta property="og:title" content="Docker LocalStack: AWS in a box" />
+    <meta
+      property="og:description"
+      content="docker-compose up and your S3 buckets and SQS queues already exist. LocalStack, pre-provisioned by script."
+    />
     <meta property="og:type" content="website" />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='8' width='28' height='16' fill='%23d9480f' stroke='%2314181d' stroke-width='2'/%3E%3Cpath d='M8 11v10M13 11v10M18 11v10M23 11v10' stroke='%2314181d' stroke-width='1.5'/%3E%3C/svg%3E"
+    />
+    <script>
+      (function () {
+        var t = localStorage.getItem("theme");
+        if (t !== "light" && t !== "dark")
+          t = matchMedia("(prefers-color-scheme: dark)").matches
+            ? "dark"
+            : "light";
+        document.documentElement.setAttribute("data-theme", t);
+      })();
+    </script>
     <style>
-      /* ── Tokens ── */
       :root {
-        --bg: #0c0f14;
-        --surface: #14181f;
-        --surface-raised: #1a1f28;
-        --border: #262d3a;
-        --border-hover: #3b4560;
-        --text: #eaeef3;
-        --text-secondary: #7e8da3;
-        --accent: #ff9900;
-        --accent-hover: #ffad33;
-        --accent-subtle: rgba(255,153,0,.08);
-        --accent-glow: rgba(255,153,0,.15);
-        --success: #3fb950;
-        --success-bg: rgba(63,185,80,.1);
-        --terminal-bg: #090c10;
-        --terminal-dot-red: #ff5f57;
-        --terminal-dot-yellow: #febc2e;
-        --terminal-dot-green: #28c840;
-        --code-flag: #ffad33;
-        --code-string: #a5d6ff;
-        --code-comment: #546178;
-        --radius: 14px;
-        --radius-sm: 8px;
-        --space: clamp(4rem, 3rem + 5vw, 7rem);
-        --ease: cubic-bezier(.16, 1, .3, 1);
-        --mono: 'SF Mono', 'Cascadia Code', 'JetBrains Mono', ui-monospace, 'Fira Code', monospace;
-        --sans: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', system-ui, sans-serif;
-      }
-
-      @media (prefers-color-scheme: light) {
-        :root {
-          --bg: #f7f8fa;
-          --surface: #ffffff;
-          --surface-raised: #f0f2f6;
-          --border: #d1d7df;
-          --border-hover: #a8b1bd;
-          --text: #1a1f28;
-          --text-secondary: #5e6a78;
-          --accent: #c47600;
-          --accent-hover: #a36200;
-          --accent-subtle: rgba(196,118,0,.06);
-          --accent-glow: rgba(196,118,0,.08);
-          --success: #1a7f37;
-          --success-bg: rgba(26,127,55,.08);
-          --terminal-bg: #1a1f28;
-          --code-flag: #a36200;
-          --code-string: #0a3069;
-          --code-comment: #6e7781;
-        }
+        --bg: #ecebe6;
+        --panel: #f7f6f2;
+        --ink: #14181d;
+        --muted: #5b6470;
+        --line: #cfccc3;
+        --blue: #1d4f7a;
+        --orange: #d9480f;
+        --yellow: #f2c200;
+        --term: #11161b;
+        --display:
+          "Helvetica Neue", Helvetica, "Arial Black", Arial, sans-serif;
+        --sans:
+          -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+        --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+        --ease: cubic-bezier(0.16, 1, 0.3, 1);
       }
       :root[data-theme="dark"] {
-        --bg: #0c0f14; --surface: #14181f; --surface-raised: #1a1f28;
-        --border: #262d3a; --border-hover: #3b4560; --text: #eaeef3;
-        --text-secondary: #7e8da3; --accent: #ff9900; --accent-hover: #ffad33;
-        --accent-subtle: rgba(255,153,0,.08); --accent-glow: rgba(255,153,0,.15);
-        --success: #3fb950; --success-bg: rgba(63,185,80,.1);
-        --terminal-bg: #090c10; --code-flag: #ffad33; --code-string: #a5d6ff;
-        --code-comment: #546178;
+        --bg: #0f1317;
+        --panel: #171c22;
+        --ink: #e8ebee;
+        --muted: #8b95a1;
+        --line: #2a323b;
+        --blue: #5b9bd5;
+        --orange: #ff7a2e;
+        --term: #0a0d10;
       }
-      :root[data-theme="light"] {
-        --bg: #f7f8fa; --surface: #ffffff; --surface-raised: #f0f2f6;
-        --border: #d1d7df; --border-hover: #a8b1bd; --text: #1a1f28;
-        --text-secondary: #5e6a78; --accent: #c47600; --accent-hover: #a36200;
-        --accent-subtle: rgba(196,118,0,.06); --accent-glow: rgba(196,118,0,.08);
-        --success: #1a7f37; --success-bg: rgba(26,127,55,.08);
-        --terminal-bg: #1a1f28; --code-flag: #a36200; --code-string: #0a3069;
-        --code-comment: #6e7781;
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
       }
-
-      /* ── Reset & base ── */
-      *, *::before, *::after { box-sizing: border-box; }
-      html { scroll-behavior: smooth; -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale; }
-      body { margin: 0; background: var(--bg); color: var(--text); font-family: var(--sans); line-height: 1.6; }
-      a { color: inherit; }
-      code { font-family: var(--mono); font-size: .85em; }
-
-      .wrap { max-width: 1140px; margin: 0 auto; padding: 0 1.5rem; }
-
-      /* ── Portfolio nav ── */
-      .nav-home { position: fixed; top: 1.25rem; left: 1.25rem; z-index: 50; display: flex; gap: .5rem; }
-      .nav-btn {
-        display: inline-flex; align-items: center; gap: .35rem; padding: .5rem .9rem;
-        border-radius: 999px; font-size: .85rem; font-weight: 600; font-family: var(--sans);
-        text-decoration: none; color: var(--text); background: var(--surface);
-        border: 1.5px solid var(--border-hover); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-        box-shadow: 0 2px 8px rgba(0,0,0,.12);
-        transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+      html {
+        scroll-behavior: smooth;
+        -webkit-font-smoothing: antialiased;
       }
-      .nav-btn:hover { transform: translateY(-2px); border-color: var(--accent); }
-      .nav-label { }
-      .has-nav .hero { padding-top: clamp(5rem, 3.5rem + 5vw, 7.5rem); }
-
-      /* ── Theme toggle ── */
-      .theme-toggle {
-        position: fixed; top: 1rem; right: 1rem; z-index: 50;
-        width: 2.4rem; height: 2.4rem; border-radius: 50%;
-        border: 1px solid var(--border);
-        background: color-mix(in srgb, var(--surface) 85%, transparent);
-        backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px);
-        cursor: pointer; display: grid; place-items: center;
-        font-size: 1.15rem; line-height: 1; padding: 0;
-        color: var(--text); font-family: var(--sans);
-        transition: transform .2s var(--ease), border-color .2s var(--ease), box-shadow .2s var(--ease);
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--ink);
+        font: 16px/1.6 var(--sans);
       }
-      .theme-toggle:hover { transform: translateY(-2px); border-color: var(--accent); box-shadow: 0 4px 16px rgba(0,0,0,.15); }
-      .theme-toggle:active { transform: scale(.95); }
-      .theme-toggle:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-      /* ── Hero ── */
-      .hero { position: relative; padding: clamp(3.5rem, 2rem + 5vw, 6rem) 0 var(--space); overflow: hidden; }
-      .hero::before {
-        content: ''; position: absolute; top: -240px; left: 50%; transform: translateX(-50%);
-        width: 900px; height: 500px;
-        background: radial-gradient(50% 50% at 50% 50%, var(--accent-glow), transparent 70%);
+      a {
+        color: inherit;
+      }
+      .wrap {
+        max-width: 1180px;
+        margin: 0 auto;
+        padding: 0 1.5rem;
+      }
+      .hazard {
+        height: 10px;
+        background: repeating-linear-gradient(
+          -45deg,
+          var(--yellow) 0 14px,
+          #14181d 14px 28px
+        );
+      }
+      .bar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        background: color-mix(in srgb, var(--bg) 86%, transparent);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-bottom: 1px solid var(--line);
+      }
+      .bar .wrap {
+        display: flex;
+        align-items: center;
+        gap: 1rem;
+        height: 4rem;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 0.6rem;
+        margin-right: auto;
+        font: 900 1.05rem var(--display);
+        letter-spacing: 0.04em;
+        text-transform: uppercase;
+        text-decoration: none;
+      }
+      .brand .box {
+        width: 2rem;
+        height: 1.4rem;
+        border-radius: 2px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--orange) 0 3px,
+          color-mix(in srgb, var(--orange) 75%, #000) 3px 5px
+        );
+        box-shadow: inset 0 0 0 2px color-mix(in srgb, var(--orange) 60%, #000);
+      }
+      .links {
+        display: flex;
+        gap: 1.4rem;
+      }
+      .links a {
+        font: 700 0.78rem var(--mono);
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        text-decoration: none;
+        color: var(--muted);
+      }
+      .links a:hover {
+        color: var(--orange);
+      }
+      .icon-btn,
+      #themeToggle {
+        display: grid;
+        place-items: center;
+        width: 2.4rem;
+        height: 2.4rem;
+        border-radius: 4px;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        color: var(--ink);
+        cursor: pointer;
+        text-decoration: none;
+        transition:
+          border-color 0.2s,
+          transform 0.2s var(--ease);
+      }
+      .icon-btn:hover,
+      #themeToggle:hover {
+        border-color: var(--orange);
+        transform: translateY(-2px);
+      }
+      .ic {
+        width: 1.15rem;
+        height: 1.15rem;
+      }
+      :root[data-theme="dark"] .when-light,
+      :root:not([data-theme="dark"]) .when-dark {
+        display: none;
+      }
+      .nav-home {
+        display: flex;
+        gap: 0.4rem;
+      }
+      .nav-home[hidden] {
+        display: none;
+      }
+      .nav-home a {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.3rem;
+        padding: 0.35rem 0.7rem;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        font: 600 0.78rem var(--sans);
+        text-decoration: none;
+      }
+      :focus-visible {
+        outline: 2px solid var(--orange);
+        outline-offset: 3px;
+      }
+      .hero {
+        padding: 4rem 0 4.5rem;
+      }
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: minmax(0, 0.95fr) minmax(0, 1.05fr);
+        gap: 3rem;
+        align-items: center;
+      }
+      .plate {
+        display: inline-flex;
+        gap: 0.8rem;
+        align-items: center;
+        padding: 0.35rem 0.7rem;
+        border: 2px solid var(--ink);
+        font: 800 0.74rem var(--mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      .plate b {
+        color: var(--orange);
+      }
+      h1 {
+        margin: 1.2rem 0 0;
+        font: 900 clamp(3.2rem, 1.4rem + 6.5vw, 6.6rem)/0.88 var(--display);
+        letter-spacing: -0.035em;
+        text-transform: uppercase;
+      }
+      h1 span {
+        display: block;
+        color: var(--orange);
+      }
+      .lede {
+        margin: 1.4rem 0 0;
+        max-width: 42ch;
+        font-size: 1.12rem;
+        color: var(--muted);
+      }
+      .lede strong {
+        color: var(--ink);
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.7rem;
+        margin-top: 1.6rem;
+      }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.5rem;
+        padding: 0.8rem 1.25rem;
+        border: 2px solid var(--ink);
+        border-radius: 3px;
+        background: transparent;
+        color: var(--ink);
+        font: 800 0.9rem var(--sans);
+        text-decoration: none;
+        cursor: pointer;
+        box-shadow: 4px 4px 0 var(--ink);
+        transition:
+          transform 0.15s var(--ease),
+          box-shadow 0.15s var(--ease);
+      }
+      .btn:hover {
+        transform: translate(-2px, -2px);
+        box-shadow: 6px 6px 0 var(--ink);
+      }
+      .btn:active {
+        transform: translate(2px, 2px);
+        box-shadow: 2px 2px 0 var(--ink);
+      }
+      .btn.or {
+        background: var(--orange);
+        border-color: var(--orange);
+        color: #fff;
+      }
+      .specs {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 0.4rem;
+        margin: 1.6rem 0 0;
+        padding: 0;
+        list-style: none;
+      }
+      .specs li {
+        padding: 0.25rem 0.6rem;
+        border: 1px solid var(--line);
+        background: var(--panel);
+        font: 700 0.74rem var(--mono);
+      }
+      .dock {
+        border: 2px solid var(--ink);
+        background: var(--panel);
+        box-shadow: 8px 8px 0 var(--ink);
+      }
+      .yard {
+        position: relative;
+        height: 230px;
+        overflow: hidden;
+        border-bottom: 2px solid var(--ink);
+        background:
+          linear-gradient(
+            transparent 82%,
+            color-mix(in srgb, var(--ink) 8%, transparent) 82%
+          ),
+          repeating-linear-gradient(
+            90deg,
+            transparent 0 59px,
+            color-mix(in srgb, var(--ink) 6%, transparent) 59px 60px
+          );
+      }
+      .crane {
+        position: absolute;
+        left: 0;
+        right: 0;
+        top: 0;
+        height: 100%;
         pointer-events: none;
       }
-      .hero-inner { display: grid; grid-template-columns: 1fr 1fr; gap: 3rem; align-items: center; }
-      .hero-text h1 {
-        font-size: clamp(2.2rem, 1rem + 4.5vw, 3.8rem); font-weight: 800;
-        letter-spacing: -.03em; line-height: 1.08; margin: 0; text-wrap: balance;
+      .crane .rail {
+        position: absolute;
+        left: 8%;
+        right: 8%;
+        top: 22px;
+        height: 10px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--yellow) 0 10px,
+          #14181d 10px 12px
+        );
+        border: 2px solid #14181d;
       }
-      .hero-text h1 .accent { color: var(--accent); }
-      .hero-text .tagline {
-        color: var(--text-secondary); font-size: clamp(1rem, .9rem + .5vw, 1.2rem);
-        margin: 1rem 0 0; max-width: 40ch; text-wrap: pretty;
+      .crane .leg {
+        position: absolute;
+        top: 22px;
+        bottom: 16%;
+        width: 10px;
+        background: var(--yellow);
+        border: 2px solid #14181d;
       }
-      .hero-actions { display: flex; gap: .7rem; flex-wrap: wrap; margin-top: 1.8rem; }
-      .hero-stack {
-        display: flex; flex-wrap: wrap; gap: .4rem; margin-top: 1.2rem;
-        color: var(--text-secondary); font-size: .82rem;
+      .crane .leg.l {
+        left: 8%;
       }
-      .hero-stack span {
-        padding: .2rem .6rem; border-radius: 6px; background: var(--accent-subtle);
-        color: var(--accent); font-weight: 500; font-size: .78rem; letter-spacing: .01em;
+      .crane .leg.r {
+        right: 8%;
       }
-
-      /* ── Buttons ── */
-      .btn {
-        display: inline-flex; align-items: center; gap: .45rem; padding: .75rem 1.4rem;
-        border-radius: 10px; font-weight: 600; font-size: .92rem; text-decoration: none;
-        border: 1px solid transparent; cursor: pointer;
-        transition: transform .15s var(--ease), background .15s var(--ease), border-color .15s var(--ease), box-shadow .15s var(--ease);
+      .trolley {
+        position: absolute;
+        top: 30px;
+        left: 50%;
+        width: 0;
+        transition: left 0.8s var(--ease);
       }
-      .btn:hover { transform: translateY(-1px); }
-      .btn:active { transform: scale(.97); }
-      .btn-primary { background: var(--accent); color: #fff; }
-      .btn-primary:hover { background: var(--accent-hover); box-shadow: 0 4px 20px var(--accent-glow); }
-      .btn-ghost { border-color: var(--border); color: var(--text); background: var(--surface); }
-      .btn-ghost:hover { border-color: var(--border-hover); }
-
-      /* ── Terminal ── */
-      .terminal {
-        border-radius: 12px; overflow: hidden; border: 1px solid var(--border);
-        box-shadow: 0 8px 40px rgba(0,0,0,.3), 0 0 0 1px rgba(255,153,0,.04);
+      .trolley::before {
+        content: "";
+        position: absolute;
+        left: -14px;
+        top: 0;
+        width: 28px;
+        height: 12px;
+        background: #14181d;
       }
-      .terminal-bar {
-        display: flex; align-items: center; gap: 6px; padding: .6rem .9rem;
-        background: var(--surface); border-bottom: 1px solid var(--border);
+      .trolley .cable {
+        position: absolute;
+        left: -1px;
+        top: 12px;
+        width: 2px;
+        height: var(--drop, 20px);
+        background: #14181d;
+        transition: height 0.7s var(--ease);
       }
-      .terminal-dot { width: 10px; height: 10px; border-radius: 50%; }
-      .terminal-dot--r { background: var(--terminal-dot-red); }
-      .terminal-dot--y { background: var(--terminal-dot-yellow); }
-      .terminal-dot--g { background: var(--terminal-dot-green); }
-      .terminal-title {
-        flex: 1; text-align: center; font-size: .72rem; font-family: var(--mono);
-        color: var(--text-secondary); letter-spacing: .02em;
+      .base {
+        position: absolute;
+        left: 12%;
+        right: 12%;
+        bottom: 16%;
+        height: 30px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--ink);
+        color: var(--bg);
+        font: 800 0.72rem var(--mono);
+        letter-spacing: 0.12em;
+        text-transform: uppercase;
       }
-      .terminal-body {
-        background: var(--terminal-bg); padding: 1rem 1.1rem; min-height: 200px;
-        font-family: var(--mono); font-size: .8rem; line-height: 1.65; color: #b4c0d4;
-        position: relative;
+      .base .dot {
+        width: 0.5rem;
+        height: 0.5rem;
+        margin-right: 0.5rem;
+        border-radius: 50%;
+        background: #888;
+        transition: background 0.3s;
       }
-      .terminal-body pre {
-        background: none; border: none; margin: 0; padding: 0;
-        white-space: pre-wrap; word-break: break-all; color: inherit; font: inherit;
+      .base.up .dot {
+        background: #3fd27a;
+        box-shadow: 0 0 8px #3fd27a;
       }
-      .t-prompt { color: var(--success); }
-      .t-flag { color: var(--code-flag); }
-      .t-str { color: var(--code-string); }
-      .t-comment { color: var(--code-comment); font-style: italic; }
-      .t-ok { color: var(--success); }
-      .t-service { color: var(--accent); }
-      .t-dim { color: var(--code-comment); }
-      .cursor {
-        display: inline-block; width: 7px; height: 15px; background: var(--accent);
-        vertical-align: text-bottom; margin-left: 1px;
-        animation: blink .8s step-end infinite;
+      .cont {
+        position: absolute;
+        bottom: calc(16% + 30px);
+        width: 34%;
+        height: 58px;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+        padding: 0 0.7rem;
+        color: #fff;
+        font: 800 0.72rem var(--mono);
+        letter-spacing: 0.06em;
+        border: 2px solid rgb(0 0 0 / 45%);
+        box-shadow: inset 0 0 0 3px rgb(0 0 0 / 12%);
+        opacity: 0;
+        transform: translateY(-150px);
+        transition:
+          transform 0.8s cubic-bezier(0.3, 1.25, 0.5, 1),
+          opacity 0.2s;
       }
-      @keyframes blink { 50% { opacity: 0; } }
-
-      /* Terminal text must stay bright on its dark bg regardless of page theme */
-      @media (prefers-color-scheme: light) {
-        .terminal-body, .code-block pre {
-          --code-flag: #ffad33; --code-string: #a5d6ff; --code-comment: #546178;
-          --success: #3fb950; --accent: #ff9900;
-        }
+      .cont small {
+        font-weight: 600;
+        opacity: 0.85;
       }
-      :root[data-theme="light"] .terminal-body,
-      :root[data-theme="light"] .code-block pre {
-        --code-flag: #ffad33; --code-string: #a5d6ff; --code-comment: #546178;
-        --success: #3fb950; --accent: #ff9900;
+      .cont.sqs {
+        left: 15%;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--blue) 0 5px,
+          color-mix(in srgb, var(--blue) 78%, #000) 5px 8px
+        );
       }
-
-      /* ── Sections ── */
-      section { padding: var(--space) 0; border-top: 1px solid var(--border); }
-      .section-label {
-        font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase;
-        color: var(--accent); margin: 0 0 .6rem;
+      .cont.s3 {
+        right: 15%;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--orange) 0 5px,
+          color-mix(in srgb, var(--orange) 78%, #000) 5px 8px
+        );
       }
-      h2 {
-        font-size: clamp(1.5rem, 1.1rem + 1.5vw, 2.2rem); font-weight: 700;
-        letter-spacing: -.02em; margin: 0 0 2rem; text-wrap: balance;
+      .cont.in {
+        opacity: 1;
+        transform: none;
       }
-
-      /* ── Feature cards ── */
-      .feat-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1rem; }
-      .feat-card {
-        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 1.4rem; transition: transform .2s var(--ease), border-color .25s var(--ease), box-shadow .25s var(--ease);
-      }
-      .feat-card:hover { transform: translateY(-3px); border-color: var(--border-hover); box-shadow: 0 8px 30px rgba(0,0,0,.15); }
-      .feat-card h3 { margin: 0 0 .4rem; font-size: 1.05rem; display: flex; align-items: center; gap: .5rem; }
-      .feat-card h3 .feat-ico { font-size: 1.25rem; line-height: 1; }
-      .feat-card p { color: var(--text-secondary); font-size: .88rem; margin: 0; text-wrap: pretty; }
-      .feat-card code {
-        font-size: .78rem; background: var(--surface-raised);
-        border: 1px solid var(--border); border-radius: 5px; padding: .1rem .4rem;
-      }
-
-      /* ── Quick start steps ── */
-      .qs-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; align-items: start; }
-      .qs-steps { display: grid; gap: .8rem; }
-      .qs-card {
-        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 1.2rem 1.3rem; display: flex; gap: 1rem; align-items: flex-start;
-        transition: border-color .2s var(--ease);
-      }
-      .qs-card:hover { border-color: var(--border-hover); }
-      .qs-num {
-        flex: 0 0 auto; width: 2rem; height: 2rem; border-radius: 8px;
-        background: var(--accent-subtle); color: var(--accent); display: grid; place-items: center;
-        font-weight: 700; font-size: .85rem; font-variant-numeric: tabular-nums;
-      }
-      .qs-card strong { color: var(--text); display: block; margin-bottom: .15rem; }
-      .qs-card p { margin: 0; color: var(--text-secondary); font-size: .88rem; text-wrap: pretty; }
-      .qs-card code {
-        font-size: .78rem; background: var(--surface-raised);
-        border: 1px solid var(--border); border-radius: 5px; padding: .1rem .4rem;
-      }
-
-      /* ── Code block with copy ── */
-      .code-block {
-        position: relative; border: 1px solid var(--border); border-radius: var(--radius);
+      .term {
+        background: var(--term);
+        color: #d5dde6;
+        font: 0.78rem/1.75 var(--mono);
+        padding: 0.9rem 1rem;
+        height: 250px;
         overflow: hidden;
       }
-      .code-header {
-        display: flex; align-items: center; justify-content: space-between;
-        padding: .5rem .9rem; background: var(--surface); border-bottom: 1px solid var(--border);
-        font-size: .76rem; color: var(--text-secondary);
+      .term .bar-t {
+        display: flex;
+        justify-content: space-between;
+        margin: -0.2rem 0 0.5rem;
+        color: #6d7a88;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
       }
-      .code-label { font-family: var(--mono); font-weight: 500; }
-      .copy-btn {
-        padding: .3rem .7rem; border-radius: 6px; border: 1px solid var(--border);
-        background: var(--surface-raised); font-family: var(--sans); font-size: .75rem;
-        font-weight: 600; color: var(--text-secondary); cursor: pointer;
-        transition: background .15s var(--ease), color .15s var(--ease), border-color .15s var(--ease);
-        min-height: 30px;
+      .term .ln {
+        white-space: pre;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
-      .copy-btn:hover { border-color: var(--border-hover); color: var(--text); }
-      .copy-btn:active { transform: scale(.96); }
-      .copy-btn.copied { border-color: var(--success); color: var(--success); }
-      .code-block pre {
-        background: var(--terminal-bg); margin: 0; padding: 1rem 1.1rem;
-        font-family: var(--mono); font-size: .82rem; line-height: 1.7; color: #b4c0d4;
-        overflow-x: auto; border: none; border-radius: 0;
+      .term .p {
+        color: var(--yellow);
       }
-      .code-block .cf { color: var(--code-flag); }
-      .code-block .cs { color: var(--code-string); }
-      .code-block .cc { color: var(--code-comment); }
-
-      /* ── How it works ── */
-      .flow-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1rem; }
-      .flow-card {
-        background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
-        padding: 1.3rem; text-align: center; position: relative;
-        transition: transform .2s var(--ease), border-color .25s var(--ease);
+      .term .ok {
+        color: #3fd27a;
       }
-      .flow-card:hover { transform: translateY(-3px); border-color: var(--border-hover); }
-      .flow-card:not(:last-child)::after {
-        content: ''; position: absolute; right: -1rem; top: 50%; transform: translate(50%, -50%);
-        width: 0; height: 0; border-top: 6px solid transparent; border-bottom: 6px solid transparent;
-        border-left: 8px solid var(--border);
+      .term .dim {
+        color: #6d7a88;
       }
-      .flow-ico {
-        width: 2.8rem; height: 2.8rem; border-radius: 10px; margin: 0 auto .7rem;
-        display: grid; place-items: center; font-size: 1.3rem;
-        background: var(--accent-subtle); color: var(--accent);
+      .term .js {
+        color: #8cc4ff;
       }
-      .flow-card h3 { margin: 0 0 .3rem; font-size: .95rem; }
-      .flow-card p { margin: 0; color: var(--text-secondary); font-size: .82rem; }
-      .flow-card code {
-        font-size: .75rem; background: var(--surface-raised);
-        border: 1px solid var(--border); border-radius: 4px; padding: .05rem .35rem;
+      .cursor {
+        display: inline-block;
+        width: 0.55em;
+        height: 1em;
+        vertical-align: -2px;
+        background: #d5dde6;
+        animation: blink 1s steps(2) infinite;
       }
-
-      /* ── Scroll reveal ── */
-      .reveal { opacity: 0; transform: translateY(20px); transition: opacity .5s var(--ease), transform .5s var(--ease); }
-      .reveal.visible { opacity: 1; transform: translateY(0); }
-
-      /* ── Footer ── */
+      @keyframes blink {
+        50% {
+          opacity: 0;
+        }
+      }
+      section {
+        padding: clamp(4rem, 3rem + 4vw, 6.5rem) 0;
+      }
+      .kicker {
+        display: inline-block;
+        margin: 0 0 0.8rem;
+        padding: 0.2rem 0.5rem;
+        background: var(--ink);
+        color: var(--bg);
+        font: 800 0.72rem var(--mono);
+        letter-spacing: 0.14em;
+        text-transform: uppercase;
+      }
+      h2 {
+        margin: 0 0 2.2rem;
+        font: 900 clamp(2rem, 1.2rem + 3vw, 3.6rem)/0.95 var(--display);
+        letter-spacing: -0.03em;
+        text-transform: uppercase;
+        max-width: 18ch;
+      }
+      h2 em {
+        font-style: normal;
+        color: var(--orange);
+      }
+      h3 {
+        margin: 0 0 0.35rem;
+        font: 800 1.08rem var(--sans);
+      }
+      .manifest {
+        display: grid;
+        grid-template-columns: repeat(6, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      .crate {
+        position: relative;
+        padding: 1.3rem 1.3rem 1.2rem;
+        border: 2px solid var(--ink);
+        background: var(--panel);
+        transition:
+          transform 0.25s var(--ease),
+          box-shadow 0.25s var(--ease);
+      }
+      .crate:hover {
+        transform: translate(-3px, -3px);
+        box-shadow: 6px 6px 0 var(--ink);
+      }
+      .crate.w3 {
+        grid-column: span 3;
+      }
+      .crate.w2 {
+        grid-column: span 2;
+      }
+      .crate::before {
+        content: "";
+        position: absolute;
+        inset: 0 0 auto;
+        height: 8px;
+        background: repeating-linear-gradient(
+          90deg,
+          var(--c, var(--orange)) 0 6px,
+          transparent 6px 9px
+        );
+      }
+      .crate .file {
+        display: flex;
+        justify-content: space-between;
+        align-items: baseline;
+        margin: 0.3rem 0 0.8rem;
+        font: 800 0.95rem var(--mono);
+        color: var(--c, var(--orange));
+      }
+      .crate .file small {
+        color: var(--muted);
+        font-weight: 600;
+        font-size: 0.7rem;
+        letter-spacing: 0.08em;
+      }
+      .crate p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .crate code,
+      .inl {
+        font: 700 0.82rem var(--mono);
+        color: var(--ink);
+        background: color-mix(in srgb, var(--ink) 7%, transparent);
+        padding: 0.05rem 0.3rem;
+      }
+      .crate ul {
+        margin: 0.8rem 0 0;
+        padding: 0;
+        list-style: none;
+        display: grid;
+        gap: 0.4rem;
+        font-size: 0.88rem;
+        color: var(--muted);
+      }
+      .crate li {
+        padding-left: 1rem;
+        position: relative;
+      }
+      .crate li::before {
+        content: "";
+        position: absolute;
+        left: 0;
+        top: 0.6em;
+        width: 0.45rem;
+        height: 0.45rem;
+        background: var(--c, var(--orange));
+      }
+      .boot {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        border: 2px solid var(--ink);
+      }
+      .boot li {
+        padding: 1.4rem;
+        border-right: 2px solid var(--ink);
+        background: var(--panel);
+      }
+      .boot li:last-child {
+        border-right: 0;
+      }
+      .boot .n {
+        display: block;
+        margin-bottom: 0.8rem;
+        font: 900 2.6rem/1 var(--display);
+        color: transparent;
+        -webkit-text-stroke: 1.5px var(--ink);
+      }
+      .boot p {
+        margin: 0;
+        font-size: 0.9rem;
+        color: var(--muted);
+      }
+      .builder {
+        display: grid;
+        grid-template-columns: minmax(0, 0.9fr) minmax(0, 1.1fr);
+        gap: 2rem;
+        align-items: start;
+      }
+      .tabs {
+        display: inline-flex;
+        border: 2px solid var(--ink);
+      }
+      .tabs button {
+        padding: 0.55rem 1rem;
+        border: 0;
+        background: transparent;
+        color: var(--ink);
+        font: 800 0.8rem var(--mono);
+        letter-spacing: 0.06em;
+        cursor: pointer;
+      }
+      .tabs button[aria-selected="true"] {
+        background: var(--ink);
+        color: var(--bg);
+      }
+      .field {
+        margin-top: 1.2rem;
+      }
+      .field label {
+        display: block;
+        margin-bottom: 0.4rem;
+        font: 700 0.74rem var(--mono);
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+        color: var(--muted);
+      }
+      .field input {
+        width: 100%;
+        padding: 0.8rem 0.9rem;
+        border: 2px solid var(--ink);
+        border-radius: 0;
+        background: var(--panel);
+        color: var(--ink);
+        font: 600 1rem var(--mono);
+      }
+      .field input[aria-invalid="true"] {
+        border-color: var(--orange);
+      }
+      .hint {
+        margin: 0.5rem 0 0;
+        font-size: 0.84rem;
+        color: var(--muted);
+      }
+      .hint.bad {
+        color: var(--orange);
+        font-weight: 600;
+      }
+      .code {
+        border: 2px solid var(--ink);
+        background: var(--term);
+        color: #d5dde6;
+      }
+      .code .head {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        padding: 0.5rem 0.8rem;
+        border-bottom: 1px solid #26303a;
+        font: 700 0.72rem var(--mono);
+        color: #8b95a1;
+        letter-spacing: 0.06em;
+      }
+      .code pre {
+        margin: 0;
+        padding: 1rem;
+        overflow-x: auto;
+        font: 0.84rem/1.75 var(--mono);
+      }
+      .code + .code {
+        margin-top: 1rem;
+      }
+      .code .c {
+        color: #6d7a88;
+      }
+      .code .s {
+        color: #ffb86b;
+      }
+      .code .k {
+        color: #8cc4ff;
+      }
+      .code .add {
+        display: block;
+        margin: 0 -1rem;
+        padding: 0 1rem;
+        background: rgb(63 210 122 / 12%);
+        box-shadow: inset 3px 0 0 #3fd27a;
+      }
+      .copy {
+        display: inline-flex;
+        align-items: center;
+        gap: 0.35rem;
+        padding: 0.25rem 0.6rem;
+        border: 1px solid #3a4652;
+        border-radius: 3px;
+        background: transparent;
+        color: #d5dde6;
+        font: 600 0.72rem var(--sans);
+        cursor: pointer;
+      }
+      .copy .ic {
+        width: 0.9rem;
+        height: 0.9rem;
+      }
+      .cmds {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      .cmds h3 {
+        font-size: 0.98rem;
+      }
+      .cmds p {
+        margin: 0 0 0.7rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .start {
+        list-style: none;
+        margin: 0;
+        padding: 0;
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+        counter-reset: s;
+      }
+      .start li {
+        position: relative;
+        padding: 1.4rem;
+        border: 2px solid var(--ink);
+        background: var(--panel);
+        counter-increment: s;
+      }
+      .start li::before {
+        content: counter(s);
+        position: absolute;
+        top: -1rem;
+        left: 1.2rem;
+        display: grid;
+        place-items: center;
+        width: 2rem;
+        height: 2rem;
+        background: var(--yellow);
+        border: 2px solid #14181d;
+        color: #14181d;
+        font: 900 1rem var(--display);
+      }
+      .start p {
+        margin: 0 0 0.8rem;
+        color: var(--muted);
+        font-size: 0.9rem;
+      }
+      .start code {
+        display: block;
+        padding: 0.55rem 0.7rem;
+        background: var(--term);
+        color: #d5dde6;
+        font: 0.8rem var(--mono);
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+      .note {
+        margin-top: 1.4rem;
+        padding: 1rem 1.2rem;
+        border-left: 6px solid var(--yellow);
+        background: var(--panel);
+        font-size: 0.92rem;
+        color: var(--muted);
+      }
+      .note strong {
+        color: var(--ink);
+      }
       footer {
-        text-align: center; color: var(--text-secondary); padding: 2.5rem 0;
-        border-top: 1px solid var(--border); font-size: .85rem;
+        padding: 2rem 0;
+        border-top: 2px solid var(--ink);
+        font-size: 0.85rem;
+        color: var(--muted);
       }
-      footer a { color: var(--text); text-decoration: none; border-bottom: 1px solid var(--border); }
-      footer a:hover { border-color: var(--accent); }
-      footer p { margin: .3rem 0; }
-
-      /* ── Responsive ── */
-      @media (max-width: 860px) {
-        .nav-label { display: none; }
-        .nav-btn { padding: .5rem .6rem; }
-        .hero-inner { grid-template-columns: 1fr; text-align: center; }
-        .hero-text .tagline { margin-left: auto; margin-right: auto; }
-        .hero-actions { justify-content: center; }
-        .hero-stack { justify-content: center; }
-        .feat-grid { grid-template-columns: 1fr; }
-        .qs-grid { grid-template-columns: 1fr; }
-        .flow-grid { grid-template-columns: 1fr 1fr; }
-        .flow-card:not(:last-child)::after { display: none; }
+      footer .wrap {
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 1rem;
       }
-      @media (max-width: 520px) {
-        .flow-grid { grid-template-columns: 1fr; }
+      .reveal {
+        opacity: 0;
+        transform: translateY(18px);
+        transition:
+          opacity 0.7s var(--ease),
+          transform 0.7s var(--ease);
       }
-
+      .reveal.visible {
+        opacity: 1;
+        transform: none;
+      }
+      @media (max-width: 960px) {
+        .hero .wrap,
+        .builder {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .manifest {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .crate.w3,
+        .crate.w2 {
+          grid-column: span 1;
+        }
+        .boot {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+        .boot li:nth-child(2) {
+          border-right: 0;
+        }
+        .boot li:nth-child(-n + 2) {
+          border-bottom: 2px solid var(--ink);
+        }
+        .start {
+          grid-template-columns: minmax(0, 1fr);
+          gap: 1.6rem;
+        }
+      }
+      @media (max-width: 640px) {
+        .links {
+          display: none;
+        }
+        .manifest,
+        .cmds {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .boot {
+          grid-template-columns: minmax(0, 1fr);
+        }
+        .boot li {
+          border-right: 0;
+          border-bottom: 2px solid var(--ink);
+        }
+        .boot li:last-child {
+          border-bottom: 0;
+        }
+        .cont {
+          width: 36%;
+          font-size: 0.62rem;
+          padding: 0 0.45rem;
+        }
+        .term {
+          font-size: 0.7rem;
+        }
+      }
       @media (prefers-reduced-motion: reduce) {
-        *, *::before, *::after { animation-duration: 0s !important; transition-duration: 0s !important; }
-        html { scroll-behavior: auto; }
-        .reveal { opacity: 1; transform: none; }
-        .cursor { animation: none; opacity: 1; }
+        * {
+          animation: none !important;
+          transition: none !important;
+        }
+        .reveal {
+          opacity: 1;
+          transform: none;
+        }
       }
     </style>
   </head>
   <body>
-    <!-- Portfolio nav -->
-    <nav class="nav-home" id="navHome" hidden aria-label="Back to portfolio">
-      <a class="nav-btn" id="navBack" href="https://karantrehan3.github.io/" rel="noopener" aria-label="Back">&#8592; <span class="nav-label">Back</span></a>
-      <a class="nav-btn" href="https://karantrehan3.github.io/" rel="noopener" aria-label="Home">&#8962; <span class="nav-label">Home</span></a>
-    </nav>
-
-    <!-- Theme toggle -->
-    <button class="theme-toggle" id="themeToggle" aria-label="Switch to light mode" title="Toggle theme"></button>
-
-    <!-- Hero -->
-    <header class="hero">
+    <div class="hazard" aria-hidden="true"></div>
+    <header class="bar">
       <div class="wrap">
-        <div class="hero-inner">
-          <div class="hero-text">
-            <h1>Docker + <span class="accent">LocalStack</span></h1>
-            <p class="tagline">A ready-to-run Compose setup that spins up a local AWS cloud and auto-provisions your resources from init scripts. No AWS account, no cloud bill.</p>
-            <div class="hero-actions">
-              <a class="btn btn-primary" href="https://github.com/karantrehan3/docker-localstack">View on GitHub</a>
-              <a class="btn btn-ghost" href="#quickstart">Quick start</a>
-            </div>
-            <div class="hero-stack">
-              <span>Docker Compose</span>
-              <span>LocalStack</span>
-              <span>AWS CLI</span>
-              <span>Shell Scripts</span>
-            </div>
-          </div>
-          <div class="hero-terminal" aria-hidden="true">
-            <div class="terminal">
-              <div class="terminal-bar">
-                <span class="terminal-dot terminal-dot--r"></span>
-                <span class="terminal-dot terminal-dot--y"></span>
-                <span class="terminal-dot terminal-dot--g"></span>
-                <span class="terminal-title">docker-localstack &mdash; bash</span>
-              </div>
-              <div class="terminal-body"><pre id="termPre"></pre></div>
-            </div>
-          </div>
-        </div>
+        <nav
+          class="nav-home"
+          id="navHome"
+          hidden
+          aria-label="Back to portfolio"
+        >
+          <a id="navBack" href="https://karantrehan3.github.io/" rel="noopener"
+            >&#8592; Back</a
+          ><a href="https://karantrehan3.github.io/" rel="noopener">Home</a>
+        </nav>
+        <a class="brand" href="#top"
+          ><span class="box" aria-hidden="true"></span>Docker LocalStack</a
+        >
+        <nav class="links" aria-label="Sections">
+          <a href="#manifest">What's inside</a><a href="#boot">Boot</a
+          ><a href="#stack">Add yours</a><a href="#start">Run it</a>
+        </nav>
+        <a
+          class="icon-btn"
+          href="https://github.com/karantrehan3/docker-localstack"
+          aria-label="Docker LocalStack on GitHub"
+          ><svg
+            class="ic"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path
+              d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"
+            />
+            <path d="M9 18c-4.51 2-5-2-7-2" /></svg
+        ></a>
+        <button
+          class="icon-btn"
+          id="themeToggle"
+          type="button"
+          aria-label="Switch theme"
+        >
+          <svg
+            class="ic when-light"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z" /></svg
+          ><svg
+            class="ic when-dark"
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+            aria-hidden="true"
+          >
+            <circle cx="12" cy="12" r="4" />
+            <path d="M12 2v2" />
+            <path d="M12 20v2" />
+            <path d="m4.93 4.93 1.41 1.41" />
+            <path d="m17.66 17.66 1.41 1.41" />
+            <path d="M2 12h2" />
+            <path d="M20 12h2" />
+            <path d="m6.34 17.66-1.41 1.41" />
+            <path d="m19.07 4.93-1.41 1.41" />
+          </svg>
+        </button>
       </div>
     </header>
 
-    <main>
-      <!-- Features -->
-      <section id="features" class="reveal">
+    <main id="top">
+      <section class="hero" aria-labelledby="hero-title">
         <div class="wrap">
-          <p class="section-label">What It Does</p>
-          <h2>AWS on your machine, zero cloud spend</h2>
-          <div class="feat-grid">
-            <div class="feat-card">
-              <h3><span class="feat-ico">&#9729;&#65039;</span> Local AWS Services</h3>
-              <p>LocalStack emulates S3, SQS, Lambda, DynamoDB, and more on your machine. Develop and test without touching a real AWS account.</p>
+          <div>
+            <p class="plate"><span>LSTK 4566</span><b>S3 · SQS</b></p>
+            <h1 id="hero-title">AWS in<span>a box.</span></h1>
+            <p class="lede">
+              One <strong>docker-compose up</strong> and LocalStack is running
+              on your laptop,
+              <strong
+                >with your S3 buckets and SQS queues already created</strong
+              >. No cloud account, no bill, no clicking around a console.
+            </p>
+            <div class="actions">
+              <a class="btn or" href="#start"
+                >Run it
+                <svg
+                  class="ic"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d="M5 12h14" />
+                  <path d="m12 5 7 7-7 7" /></svg
+              ></a>
+              <a
+                class="btn"
+                href="https://github.com/karantrehan3/docker-localstack"
+                ><svg
+                  class="ic"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                  aria-hidden="true"
+                >
+                  <path
+                    d="M15 22v-4a4.8 4.8 0 0 0-1-3.5c3 0 6-2 6-5.5.08-1.25-.27-2.48-1-3.5.28-1.15.28-2.35 0-3.5 0 0-1 0-3 1.5-2.64-.5-5.36-.5-8 0C6 2 5 2 5 2c-.3 1.15-.3 2.35 0 3.5A5.403 5.403 0 0 0 4 9c0 3.5 3 5.5 6 5.5-.39.49-.68 1.05-.85 1.65-.17.6-.22 1.23-.15 1.85v4"
+                  />
+                  <path d="M9 18c-4.51 2-5-2-7-2" />
+                </svg>
+                Source</a
+              >
             </div>
-            <div class="feat-card">
-              <h3><span class="feat-ico">&#128051;</span> One Command Up</h3>
-              <p>A pre-wired <code>docker-compose.yml</code> and <code>Dockerfile</code> — just <code>docker-compose up --build</code> and the entire stack is running.</p>
+            <ul class="specs" aria-label="Key facts">
+              <li>:4566 gateway</li>
+              <li>127.0.0.1 only</li>
+              <li>persists to ./volume</li>
+              <li>MIT</li>
+            </ul>
+          </div>
+          <div class="dock" aria-hidden="true">
+            <div class="yard">
+              <div class="crane">
+                <div class="rail"></div>
+                <div class="leg l"></div>
+                <div class="leg r"></div>
+                <div class="trolley" id="trolley">
+                  <div class="cable"></div>
+                </div>
+              </div>
+              <div class="cont sqs" id="cSqs">
+                SQS QUEUE<small>QUEUE_NAME</small>
+              </div>
+              <div class="cont s3" id="cS3">
+                S3 BUCKET<small>bucket-name</small>
+              </div>
+              <div class="base" id="base">
+                <span class="dot"></span>localstack · :4566
+              </div>
             </div>
-            <div class="feat-card">
-              <h3><span class="feat-ico">&#9881;&#65039;</span> Auto-Init Scripts</h3>
-              <p>On boot the container runs <code>scripts/init.sh</code>, which chains your child scripts in order to seed buckets, queues, and whatever else you need.</p>
-            </div>
-            <div class="feat-card">
-              <h3><span class="feat-ico">&#128176;</span> Zero Cloud Cost</h3>
-              <p>Everything runs in a throwaway container. Tear it down, rebuild, and start clean — no orphaned cloud resources, no surprise charges.</p>
+            <div class="term">
+              <div class="bar-t">
+                <span>~/docker-localstack</span><span>zsh</span>
+              </div>
+              <div id="log"></div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- Quick start -->
-      <section id="quickstart" class="reveal">
+      <div class="hazard" aria-hidden="true"></div>
+
+      <section id="manifest" aria-labelledby="man-title">
         <div class="wrap">
-          <p class="section-label">Get Started</p>
-          <h2>Running in three steps</h2>
-          <div class="qs-grid">
-            <div class="qs-steps">
-              <div class="qs-card">
-                <div class="qs-num">1</div>
-                <div>
-                  <strong>Install Docker</strong>
-                  <p>Install <a href="https://docs.docker.com/get-docker/" style="color:var(--accent)">Docker Desktop</a> (includes Compose). On Linux, also install the <code>docker-compose</code> plugin.</p>
-                </div>
+          <p class="kicker">Cargo manifest</p>
+          <h2 id="man-title">Five small files. <em>That's the lot.</em></h2>
+          <div class="manifest">
+            <article class="crate w3 reveal">
+              <p class="file">Dockerfile<small>IMAGE</small></p>
+              <h3>LocalStack, tuned for two services</h3>
+              <p>
+                Built on the official <code>localstack/localstack</code> image.
+              </p>
+              <ul>
+                <li><code>SERVICES=s3,sqs</code> starts only what you use</li>
+                <li>
+                  <code>PERSISTENCE=s3,sqs</code> keeps data across restarts
+                </li>
+                <li>
+                  <code>dos2unix</code> fixes Windows line endings in the
+                  scripts
+                </li>
+              </ul>
+            </article>
+            <article class="crate w3 reveal" style="--c: var(--blue)">
+              <p class="file">docker-compose.yml<small>COMPOSE</small></p>
+              <h3>Ports, volume, done</h3>
+              <p>
+                Everything is bound to <code>127.0.0.1</code>, so nothing is
+                exposed to your network.
+              </p>
+              <ul>
+                <li><code>4566</code>: the LocalStack gateway</li>
+                <li><code>4510–4559</code>: the external services range</li>
+                <li>
+                  <code>./volume</code> holds state; rename the container with
+                  <code>LOCALSTACK_DOCKER_NAME</code>
+                </li>
+              </ul>
+            </article>
+            <article class="crate w2 reveal" style="--c: #2f9e44">
+              <p class="file">init.sh<small>ENTRYPOINT</small></p>
+              <h3>Boot, then provision</h3>
+              <p>
+                Starts the original LocalStack entrypoint in the background,
+                then runs each child script in order.
+              </p>
+            </article>
+            <article class="crate w2 reveal" style="--c: var(--blue)">
+              <p class="file">sqs.sh<small>QUEUES</small></p>
+              <h3>Your queues</h3>
+              <p>A <code>create_queue</code> helper. Call it once per queue.</p>
+            </article>
+            <article class="crate w2 reveal">
+              <p class="file">s3.sh<small>BUCKETS</small></p>
+              <h3>Your buckets</h3>
+              <p>
+                A <code>create_s3_bucket</code> helper. Call it once per bucket.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section id="boot" aria-labelledby="boot-title" style="padding-top: 0">
+        <div class="wrap">
+          <p class="kicker">Boot sequence</p>
+          <h2 id="boot-title">From <em>up</em> to ready.</h2>
+          <ol class="boot">
+            <li class="reveal">
+              <span class="n">01</span>
+              <h3>Build</h3>
+              <p>
+                Compose builds the image and copies
+                <span class="inl">scripts/</span> into it.
+              </p>
+            </li>
+            <li class="reveal">
+              <span class="n">02</span>
+              <h3>Start</h3>
+              <p>
+                <span class="inl">init.sh</span> runs as the entrypoint and
+                launches LocalStack in the background.
+              </p>
+            </li>
+            <li class="reveal">
+              <span class="n">03</span>
+              <h3>Provision</h3>
+              <p>
+                <span class="inl">sqs.sh</span> then
+                <span class="inl">s3.sh</span> create your resources with
+                <span class="inl">awslocal</span>.
+              </p>
+            </li>
+            <li class="reveal">
+              <span class="n">04</span>
+              <h3>Use it</h3>
+              <p>
+                Point any AWS SDK or the CLI at
+                <span class="inl">localhost:4566</span>.
+              </p>
+            </li>
+          </ol>
+        </div>
+      </section>
+
+      <section id="stack" aria-labelledby="stack-title" style="padding-top: 0">
+        <div class="wrap">
+          <p class="kicker">Stack your own</p>
+          <h2 id="stack-title">Name it. <em>Paste one line.</em></h2>
+          <div class="builder">
+            <div>
+              <div class="tabs" role="tablist" aria-label="Resource type">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="true"
+                  data-kind="sqs"
+                >
+                  SQS queue
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-kind="s3"
+                >
+                  S3 bucket
+                </button>
               </div>
-              <div class="qs-card">
-                <div class="qs-num">2</div>
-                <div>
-                  <strong>Pull the LocalStack image</strong>
-                  <p>Run <code>docker pull localstack/localstack</code> to grab the latest image once.</p>
-                </div>
+              <div class="field">
+                <label for="resName" id="resLabel">Queue name</label>
+                <input
+                  id="resName"
+                  value="orders"
+                  maxlength="80"
+                  autocomplete="off"
+                  spellcheck="false"
+                  aria-describedby="resHint"
+                />
+                <p class="hint" id="resHint"></p>
               </div>
-              <div class="qs-card">
-                <div class="qs-num">3</div>
-                <div>
-                  <strong>Spin it up</strong>
-                  <p>Clone the repo and run <code>docker-compose up --build</code>. Init scripts provision your resources automatically.</p>
-                </div>
-              </div>
+              <p class="note">
+                The line goes at the bottom of the script. On the next
+                <strong>docker-compose up --build</strong>, the resource is
+                created as LocalStack boots.
+              </p>
             </div>
-            <div class="code-block">
-              <div class="code-header">
-                <span class="code-label">Terminal</span>
-                <button class="copy-btn" aria-label="Copy commands to clipboard">Copy</button>
+            <div>
+              <div class="code">
+                <div class="head">
+                  <span id="fileName">scripts/sqs.sh</span
+                  ><button class="copy" type="button" data-copy="addLine">
+                    <svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="14" height="14" x="8" y="8" rx="2" />
+                      <path
+                        d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                      /></svg
+                    ><span>Copy line</span>
+                  </button>
+                </div>
+                <pre><code><span class="c" id="ctxTop"># Create queues</span>
+<span class="dim" id="ctxOld">create_queue "QUEUE_NAME"</span>
+<span class="add"><span id="addLine">create_queue "orders"</span></span></code></pre>
               </div>
-              <pre><code><span class="cc"># clone &amp; enter</span>
-git clone \
-  https://github.com/karantrehan3/docker-localstack
-cd docker-localstack
-
-<span class="cc"># pull LocalStack image</span>
-docker pull localstack/localstack
-
-<span class="cc"># spin it all up</span>
-docker-compose up <span class="cf">--build</span></code></pre>
+              <div class="code">
+                <div class="head">
+                  <span>check it worked</span
+                  ><button class="copy" type="button" data-copy="verify">
+                    <svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="14" height="14" x="8" y="8" rx="2" />
+                      <path
+                        d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                      /></svg
+                    ><span>Copy</span>
+                  </button>
+                </div>
+                <pre><code id="verify">docker exec localstack awslocal sqs list-queues</code></pre>
+              </div>
             </div>
           </div>
         </div>
       </section>
 
-      <!-- How it works -->
-      <section id="how" class="reveal">
+      <section aria-labelledby="talk-title" style="padding-top: 0">
         <div class="wrap">
-          <p class="section-label">Under the Hood</p>
-          <h2>How the init pipeline works</h2>
-          <div class="flow-grid">
-            <div class="flow-card">
-              <div class="flow-ico">&#128051;</div>
-              <h3>Container starts</h3>
-              <p><code>docker-compose up</code> builds and launches the LocalStack container.</p>
+          <p class="kicker">Talk to it</p>
+          <h2 id="talk-title">Same AWS, <em>local address.</em></h2>
+          <div class="cmds">
+            <div class="reveal">
+              <h3>From your machine</h3>
+              <p>
+                Use the normal AWS CLI or any SDK with the endpoint set to the
+                gateway.
+              </p>
+              <div class="code">
+                <div class="head">
+                  <span>terminal</span
+                  ><button class="copy" type="button" data-copy="c1">
+                    <svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="14" height="14" x="8" y="8" rx="2" />
+                      <path
+                        d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                      /></svg
+                    ><span>Copy</span>
+                  </button>
+                </div>
+                <pre><code id="c1">aws --endpoint-url=http://localhost:4566 s3 ls</code></pre>
+              </div>
             </div>
-            <div class="flow-card">
-              <div class="flow-ico">&#128196;</div>
-              <h3>init.sh runs</h3>
-              <p>The entrypoint calls <code>scripts/init.sh</code> which orchestrates the pipeline.</p>
-            </div>
-            <div class="flow-card">
-              <div class="flow-ico">&#9889;</div>
-              <h3>Child scripts fire</h3>
-              <p><code>init.sh</code> chains child scripts in order — creating buckets, queues, tables, etc.</p>
-            </div>
-            <div class="flow-card">
-              <div class="flow-ico">&#9989;</div>
-              <h3>Stack ready</h3>
-              <p>All AWS resources are provisioned. Hit the local endpoints and start developing.</p>
+            <div class="reveal">
+              <h3>Inside the container</h3>
+              <p>
+                <span class="inl">awslocal</span> is pre-installed and already
+                points at LocalStack.
+              </p>
+              <div class="code">
+                <div class="head">
+                  <span>terminal</span
+                  ><button class="copy" type="button" data-copy="c2">
+                    <svg
+                      class="ic"
+                      viewBox="0 0 24 24"
+                      fill="none"
+                      stroke="currentColor"
+                      stroke-width="2"
+                      stroke-linecap="round"
+                      stroke-linejoin="round"
+                      aria-hidden="true"
+                    >
+                      <rect width="14" height="14" x="8" y="8" rx="2" />
+                      <path
+                        d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"
+                      /></svg
+                    ><span>Copy</span>
+                  </button>
+                </div>
+                <pre><code id="c2">docker exec localstack awslocal sqs list-queues</code></pre>
+              </div>
             </div>
           </div>
+        </div>
+      </section>
+
+      <section id="start" aria-labelledby="start-title" style="padding-top: 0">
+        <div class="wrap">
+          <p class="kicker">Get started</p>
+          <h2 id="start-title">Three commands <em>to a running stack.</em></h2>
+          <ol class="start">
+            <li class="reveal">
+              <h3>Install Docker</h3>
+              <p>
+                Docker Desktop on Mac or Windows; Docker plus the Compose plugin
+                on Linux.
+              </p>
+              <code>docker -v &amp;&amp; docker-compose -v</code>
+            </li>
+            <li class="reveal">
+              <h3>Pull LocalStack</h3>
+              <p>Grab the image once.</p>
+              <code>docker pull localstack/localstack</code>
+            </li>
+            <li class="reveal">
+              <h3>Clone and run</h3>
+              <p>From the folder with docker-compose.yml.</p>
+              <code>docker-compose up --build</code>
+            </li>
+          </ol>
+          <p class="note">
+            <strong>Before you run it:</strong> replace
+            <span class="inl">QUEUE_NAME</span> in
+            <span class="inl">sqs.sh</span> and
+            <span class="inl">bucket-name</span> in
+            <span class="inl">s3.sh</span> with your own names, or add new lines
+            with the builder above.
+          </p>
         </div>
       </section>
     </main>
 
+    <div class="hazard" aria-hidden="true"></div>
     <footer>
       <div class="wrap">
-        <p>Built with Docker, Docker Compose &amp; LocalStack &middot; <a href="https://github.com/karantrehan3/docker-localstack">GitHub</a> &middot; <a href="https://github.com/karantrehan3/docker-localstack/blob/master/LICENSE">MIT</a></p>
-        <p>&copy; 2025 Karan Trehan</p>
+        <span
+          >Docker LocalStack · Docker · LocalStack · Shell · MIT · © 2024 Karan
+          Trehan</span
+        >
+        <span
+          ><a href="https://github.com/karantrehan3/docker-localstack"
+            >GitHub</a
+          >
+          ·
+          <a
+            href="https://github.com/karantrehan3/docker-localstack/blob/master/LICENSE"
+            >Licence</a
+          >
+          · <a href="https://docs.localstack.cloud/">LocalStack docs</a></span
+        >
       </div>
     </footer>
 
     <script>
-    (function () {
-      /* ── Configurable timing (ms) ── */
-      var DEMO_RESTART_DELAY  = 3000;
-      var TYPING_SPEED_BASE   = 22;
-      var TYPING_SPEED_JITTER = 18;
-      var TYPING_PAUSE        = 400;
-      var OUTPUT_FADE_DELAY   = 60;
-      var OUTPUT_LINE_DELAY   = 250;
-      var OK_FADE_DELAY       = 60;
-      var OK_LINE_DELAY       = 300;
-      var SERVICE_FADE_DELAY  = 80;
-      var SERVICE_LINE_DELAY  = 350;
-      var COPY_FEEDBACK       = 1500;
-
-      /* ── Portfolio nav ── */
-      if (new URLSearchParams(location.search).get('ref') === 'portfolio') {
-        var nav = document.getElementById('navHome');
-        if (nav) nav.removeAttribute('hidden');
-        document.body.classList.add('has-nav');
-        var back = document.getElementById('navBack');
-        if (back) back.addEventListener('click', function (e) {
-          if (document.referrer && history.length > 1) { e.preventDefault(); history.back(); }
-        });
-      }
-
-      /* ── Theme toggle ── */
-      var toggle = document.getElementById('themeToggle');
-      function getTheme() {
-        var stored = localStorage.getItem('theme');
-        if (stored === 'light' || stored === 'dark') return stored;
-        return window.matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
-      }
-      function applyTheme(t) {
-        document.documentElement.setAttribute('data-theme', t);
-        toggle.textContent = t === 'dark' ? '☀️' : '🌙';
-        toggle.setAttribute('aria-label', t === 'dark' ? 'Switch to light mode' : 'Switch to dark mode');
-      }
-      applyTheme(getTheme());
-      toggle.addEventListener('click', function () {
-        var next = getTheme() === 'dark' ? 'light' : 'dark';
-        localStorage.setItem('theme', next);
-        applyTheme(next);
-      });
-
-      /* ── Terminal typing animation ── */
-      var demos = [
-        {
-          lines: [
-            { type: 'prompt', text: '$ ' },
-            { type: 'cmd', text: 'docker-compose up --build' },
-            { type: 'blank' },
-            { type: 'output', text: 'Creating network "localstack_default"...' },
-            { type: 'output', text: 'Building localstack service...' },
-            { type: 'service', text: 'localstack  | Ready.' },
-            { type: 'output', text: 'Running scripts/init.sh ...' },
-            { type: 'ok', text: '[init] S3 bucket "my-bucket" created' },
-            { type: 'ok', text: '[init] SQS queue "my-queue" created' },
-            { type: 'ok', text: '[init] DynamoDB table "users" created' },
-            { type: 'service', text: 'All services provisioned.' }
-          ]
-        },
-        {
-          lines: [
-            { type: 'prompt', text: '$ ' },
-            { type: 'cmd', text: 'aws --endpoint-url=http://localhost:4566 s3 ls' },
-            { type: 'blank' },
-            { type: 'output', text: '2025-01-15 10:32:01 my-bucket' },
-            { type: 'blank' },
-            { type: 'prompt', text: '$ ' },
-            { type: 'cmd', text: 'aws --endpoint-url=http://localhost:4566 sqs list-queues' },
-            { type: 'blank' },
-            { type: 'ok', text: '{ "QueueUrls": [ "...4566/000.../my-queue" ] }' }
-          ]
-        },
-        {
-          lines: [
-            { type: 'prompt', text: '$ ' },
-            { type: 'cmd', text: 'docker-compose down' },
-            { type: 'blank' },
-            { type: 'output', text: 'Stopping localstack_localstack_1 ...' },
-            { type: 'ok', text: 'Removing containers ... done' },
-            { type: 'ok', text: 'Removing network ... done' },
-            { type: 'blank' },
-            { type: 'prompt', text: '$ ' },
-            { type: 'cmd', text: 'docker-compose up --build' },
-            { type: 'blank' },
-            { type: 'service', text: 'localstack  | Ready. Fresh start.' }
-          ]
-        }
-      ];
-
-      var pre = document.getElementById('termPre');
-      var demoIdx = 0;
-      var reduceMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-      function runDemo() {
-        var demo = demos[demoIdx];
-        demoIdx = (demoIdx + 1) % demos.length;
-        pre.textContent = '';
-        var lineIdx = 0;
-
-        function nextLine() {
-          if (lineIdx >= demo.lines.length) {
-            setTimeout(runDemo, DEMO_RESTART_DELAY);
-            return;
-          }
-          var line = demo.lines[lineIdx++];
-          if (line.type === 'blank') {
-            pre.appendChild(document.createTextNode('\n'));
-            nextLine();
-          } else if (line.type === 'prompt') {
-            var sp = document.createElement('span');
-            sp.className = 't-prompt';
-            sp.textContent = line.text;
-            pre.appendChild(sp);
-            nextLine();
-          } else if (line.type === 'cmd') {
-            if (reduceMotion) {
-              pre.appendChild(document.createTextNode(line.text + '\n'));
-              nextLine();
-              return;
-            }
-            var chars = line.text.split('');
-            var ci = 0;
-            var cursor = document.createElement('span');
-            cursor.className = 'cursor';
-            pre.appendChild(cursor);
-            function typeChar() {
-              if (ci >= chars.length) {
-                cursor.remove();
-                pre.appendChild(document.createTextNode('\n'));
-                setTimeout(nextLine, TYPING_PAUSE);
-                return;
+      (function () {
+        var reduceMotion = matchMedia(
+          "(prefers-reduced-motion: reduce)",
+        ).matches;
+        if (new URLSearchParams(location.search).get("ref") === "portfolio") {
+          document.getElementById("navHome").hidden = false;
+          document
+            .getElementById("navBack")
+            .addEventListener("click", function (e) {
+              if (document.referrer && history.length > 1) {
+                e.preventDefault();
+                history.back();
               }
-              cursor.before(document.createTextNode(chars[ci++]));
-              setTimeout(typeChar, TYPING_SPEED_BASE + Math.random() * TYPING_SPEED_JITTER);
-            }
-            typeChar();
-          } else if (line.type === 'output') {
-            var sp = document.createElement('span');
-            sp.className = 't-dim';
-            sp.textContent = line.text + '\n';
-            sp.style.opacity = '0';
-            pre.appendChild(sp);
-            setTimeout(function () { sp.style.transition = 'opacity .3s'; sp.style.opacity = '1'; }, OUTPUT_FADE_DELAY);
-            setTimeout(nextLine, OUTPUT_LINE_DELAY);
-          } else if (line.type === 'ok') {
-            var sp = document.createElement('span');
-            sp.className = 't-ok';
-            sp.textContent = line.text + '\n';
-            sp.style.opacity = '0';
-            pre.appendChild(sp);
-            setTimeout(function () { sp.style.transition = 'opacity .3s'; sp.style.opacity = '1'; }, OK_FADE_DELAY);
-            setTimeout(nextLine, OK_LINE_DELAY);
-          } else if (line.type === 'service') {
-            var sp = document.createElement('span');
-            sp.className = 't-service';
-            sp.textContent = line.text + '\n';
-            sp.style.opacity = '0';
-            pre.appendChild(sp);
-            setTimeout(function () { sp.style.transition = 'opacity .3s'; sp.style.opacity = '1'; }, SERVICE_FADE_DELAY);
-            setTimeout(nextLine, SERVICE_LINE_DELAY);
-          }
+            });
         }
-        nextLine();
-      }
-      runDemo();
-
-      /* ── Copy buttons ── */
-      document.querySelectorAll('.copy-btn').forEach(function (btn) {
-        btn.addEventListener('click', function () {
-          var code = btn.closest('.code-block').querySelector('code');
-          var text = code.textContent;
-          navigator.clipboard.writeText(text).then(function () {
-            btn.textContent = 'Copied!';
-            btn.classList.add('copied');
-            setTimeout(function () { btn.textContent = 'Copy'; btn.classList.remove('copied'); }, COPY_FEEDBACK);
+        var root = document.documentElement;
+        var tt = document.getElementById("themeToggle");
+        if (tt)
+          tt.addEventListener("click", function () {
+            var next =
+              root.getAttribute("data-theme") === "dark" ? "light" : "dark";
+            root.setAttribute("data-theme", next);
+            localStorage.setItem("theme", next);
+          });
+        document.querySelectorAll("[data-copy]").forEach(function (btn) {
+          btn.addEventListener("click", function () {
+            var text = document.getElementById(btn.dataset.copy).textContent;
+            navigator.clipboard.writeText(text).then(function () {
+              var label = btn.querySelector("span");
+              label.textContent = "Copied";
+              btn.classList.add("done");
+              setTimeout(function () {
+                label.textContent = "Copy";
+                btn.classList.remove("done");
+              }, 1500);
+            });
           });
         });
-      });
-
-      /* ── Scroll reveal ── */
-      if (!reduceMotion && 'IntersectionObserver' in window) {
-        var obs = new IntersectionObserver(function (entries) {
-          entries.forEach(function (e) {
-            if (e.isIntersecting) { e.target.classList.add('visible'); obs.unobserve(e.target); }
+        var items = document.querySelectorAll(".reveal");
+        if (reduceMotion || !("IntersectionObserver" in window)) {
+          items.forEach(function (el) {
+            el.classList.add("visible");
           });
-        }, { threshold: 0.12 });
-        document.querySelectorAll('.reveal').forEach(function (el) { obs.observe(el); });
-      } else {
-        document.querySelectorAll('.reveal').forEach(function (el) { el.classList.add('visible'); });
-      }
-    })();
+        } else {
+          var io = new IntersectionObserver(
+            function (entries) {
+              entries.forEach(function (e) {
+                if (!e.isIntersecting) return;
+                e.target.classList.add("visible");
+                io.unobserve(e.target);
+              });
+            },
+            { threshold: 0.12 },
+          );
+          items.forEach(function (el) {
+            io.observe(el);
+          });
+        }
+
+        // Builder: validated names, generated line
+        var KINDS = {
+          sqs: {
+            label: "Queue name",
+            file: "scripts/sqs.sh",
+            top: "# Create queues",
+            old: 'create_queue "QUEUE_NAME"',
+            fn: "create_queue",
+            verify: "docker exec localstack awslocal sqs list-queues",
+            max: 80,
+            ok: /^[A-Za-z0-9_-]{1,80}(\.fifo)?$/,
+            rule: "Up to 80 letters, numbers, hyphens or underscores. FIFO queues end in .fifo.",
+          },
+          s3: {
+            label: "Bucket name",
+            file: "scripts/s3.sh",
+            top: "# Create bucket",
+            old: 'create_s3_bucket "bucket-name"',
+            fn: "create_s3_bucket",
+            verify: "docker exec localstack awslocal s3 ls",
+            max: 63,
+            ok: /^(?!xn--)(?!.*\.\.)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
+            rule: "3 to 63 lowercase letters, numbers, dots or hyphens, starting and ending with a letter or number.",
+          },
+        };
+        var kind = "sqs",
+          input = document.getElementById("resName"),
+          hint = document.getElementById("resHint");
+        var byId = function (id) {
+          return document.getElementById(id);
+        };
+        var update = function () {
+          var k = KINDS[kind],
+            v = input.value.trim(),
+            good = k.ok.test(v);
+          input.setAttribute("aria-invalid", String(!good && v !== ""));
+          hint.textContent =
+            good || v === "" ? k.rule : "That name won't work. " + k.rule;
+          hint.className = good || v === "" ? "hint" : "hint bad";
+          byId("addLine").textContent =
+            k.fn + ' "' + (good ? v : v ? "…" : "") + '"';
+        };
+        document.querySelectorAll("[data-kind]").forEach(function (b) {
+          b.addEventListener("click", function () {
+            kind = b.dataset.kind;
+            document.querySelectorAll("[data-kind]").forEach(function (o) {
+              o.setAttribute("aria-selected", String(o === b));
+            });
+            var k = KINDS[kind];
+            byId("resLabel").textContent = k.label;
+            byId("fileName").textContent = k.file;
+            byId("ctxTop").textContent = k.top;
+            byId("ctxOld").textContent = k.old;
+            byId("verify").textContent = k.verify;
+            input.maxLength = k.max;
+            input.value = kind === "sqs" ? "orders" : "my-uploads";
+            update();
+          });
+        });
+        input.addEventListener("input", update);
+        update();
+
+        // Hero: boot log + crane
+        var log = byId("log"),
+          base = byId("base"),
+          trolley = byId("trolley"),
+          sqs = byId("cSqs"),
+          s3 = byId("cS3");
+        var LINES = [
+          ["$ docker-compose up --build", "p"],
+          ["[+] Building localstack", "dim"],
+          ["Container localstack  Started", "ok"],
+          ["++ Inside Init Script.", ""],
+          ["++ Running the original entrypoint in the background.", ""],
+          ["++ Importing and running the child scripts.", "", "up"],
+          ["++ Creating SQS Queues now...", "", "craneL"],
+          ['{ "QueueUrl": ".../000000000000/QUEUE_NAME" }', "js", "sqs"],
+          ["++ SQS Queues creation finished...", ""],
+          ["++ Creating S3 bucket now...", "", "craneR"],
+          ['{ "Location": "/bucket-name" }', "js", "s3"],
+          ["++ S3 bucket creation finished...", "ok", "home"],
+        ];
+        var act = function (a) {
+          if (a === "up") base.classList.add("up");
+          if (a === "craneL") {
+            trolley.style.left = "32%";
+            trolley.style.setProperty("--drop", "90px");
+          }
+          if (a === "craneR") {
+            trolley.style.left = "68%";
+            trolley.style.setProperty("--drop", "90px");
+          }
+          if (a === "sqs") {
+            sqs.classList.add("in");
+            trolley.style.setProperty("--drop", "20px");
+          }
+          if (a === "s3") {
+            s3.classList.add("in");
+            trolley.style.setProperty("--drop", "20px");
+          }
+          if (a === "home") trolley.style.left = "50%";
+        };
+        var line = function (l) {
+          var d = document.createElement("div");
+          d.className = "ln " + l[1];
+          d.textContent = l[0];
+          log.appendChild(d);
+          while (log.children.length > 9) log.removeChild(log.firstChild);
+          if (l[2]) act(l[2]);
+        };
+        if (reduceMotion) {
+          LINES.forEach(line);
+          return;
+        }
+        var i = 0;
+        var tick = function () {
+          if (i === 0) {
+            log.replaceChildren();
+            base.classList.remove("up");
+            sqs.classList.remove("in");
+            s3.classList.remove("in");
+          }
+          line(LINES[i]);
+          var wait = i === 0 ? 900 : LINES[i][2] ? 1100 : 520;
+          i = (i + 1) % LINES.length;
+          setTimeout(tick, i === 0 ? 4200 : wait);
+        };
+        tick();
+      })();
     </script>
   </body>
 </html>
