@@ -1,0 +1,16 @@
+# Sourced by the init scripts. No .sh extension, so LocalStack does not run it.
+# Shared helpers for the init scripts. LocalStack runs every executable file in
+# /etc/localstack/init/ready.d in name order once its services are up.
+
+# Splits a comma-separated list into one item per line, dropping blanks.
+items() {
+  echo "$1" | tr ',' '\n' | sed 's/^ *//;s/ *$//' | grep -v '^$'
+}
+
+account_id() {
+  echo "000000000000"
+}
+
+region() {
+  echo "${AWS_DEFAULT_REGION:-us-east-1}"
+}

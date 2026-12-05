@@ -7,15 +7,18 @@
       http-equiv="Content-Security-Policy"
       content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'"
     />
-    <title>Docker LocalStack: S3 and SQS on your laptop, ready on boot</title>
+    <title>
+      Docker LocalStack: S3, SQS, SNS, DynamoDB and Secrets Manager on your
+      laptop
+    </title>
     <meta
       name="description"
-      content="A small Docker setup for LocalStack that boots S3 and SQS on localhost:4566 and creates your buckets and queues automatically on startup, with persistence."
+      content="A small Docker Compose setup for LocalStack that boots S3, SQS, SNS, DynamoDB and Secrets Manager on localhost:4566 and creates your resources from a .env file on startup. No AWS account, no bill."
     />
     <meta property="og:title" content="Docker LocalStack: AWS in a box" />
     <meta
       property="og:description"
-      content="docker-compose up and your S3 buckets and SQS queues already exist. LocalStack, pre-provisioned by script."
+      content="docker compose up and your buckets, queues, topics, tables and secrets already exist. LocalStack, configured from one .env file."
     />
     <meta property="og:type" content="website" />
     <link
@@ -393,8 +396,8 @@
       .cont {
         position: absolute;
         bottom: calc(16% + 30px);
-        width: 34%;
-        height: 58px;
+        width: 14%;
+        height: 52px;
         display: flex;
         flex-direction: column;
         justify-content: center;
@@ -415,7 +418,7 @@
         opacity: 0.85;
       }
       .cont.sqs {
-        left: 15%;
+        left: 13%;
         background: repeating-linear-gradient(
           90deg,
           var(--blue) 0 5px,
@@ -423,12 +426,83 @@
         );
       }
       .cont.s3 {
-        right: 15%;
+        left: 28%;
         background: repeating-linear-gradient(
           90deg,
           var(--orange) 0 5px,
           color-mix(in srgb, var(--orange) 78%, #000) 5px 8px
         );
+      }
+      .cont.sns {
+        left: 43%;
+        background: repeating-linear-gradient(
+          90deg,
+          #7048e8 0 5px,
+          #5a37c9 5px 8px
+        );
+      }
+      .cont.ddb {
+        left: 58%;
+        background: repeating-linear-gradient(
+          90deg,
+          #2f9e44 0 5px,
+          #237a34 5px 8px
+        );
+      }
+      .cont.sec {
+        left: 73%;
+        background: repeating-linear-gradient(
+          90deg,
+          #495057 0 5px,
+          #343a40 5px 8px
+        );
+      }
+      .cont {
+        padding: 0 0.45rem;
+        font-size: 0.66rem;
+      }
+      .cont small {
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .uses {
+        display: grid;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 1rem;
+      }
+      .use {
+        padding: 1.3rem;
+        border: 2px solid var(--ink);
+        background: var(--panel);
+        transition:
+          transform 0.25s var(--ease),
+          box-shadow 0.25s var(--ease);
+      }
+      .use:hover {
+        transform: translate(-3px, -3px);
+        box-shadow: 6px 6px 0 var(--ink);
+      }
+      .use h3 {
+        margin: 0 0 0.5rem;
+      }
+      .use p {
+        margin: 0;
+        color: var(--muted);
+        font-size: 0.92rem;
+      }
+      .tabs {
+        flex-wrap: wrap;
+      }
+      @media (max-width: 900px) {
+        .uses {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+      @media (max-width: 640px) {
+        .uses {
+          grid-template-columns: minmax(0, 1fr);
+        }
       }
       .cont.in {
         opacity: 1;
@@ -867,9 +941,8 @@
           border-bottom: 0;
         }
         .cont {
-          width: 36%;
-          font-size: 0.62rem;
-          padding: 0 0.45rem;
+          font-size: 0.5rem;
+          padding: 0 0.25rem;
         }
         .term {
           font-size: 0.7rem;
@@ -985,13 +1058,14 @@
       <section class="hero" aria-labelledby="hero-title">
         <div class="wrap">
           <div>
-            <p class="plate"><span>LSTK 4566</span><b>S3 · SQS</b></p>
+            <p class="plate"><span>LSTK 4566</span><b>5 SERVICES</b></p>
             <h1 id="hero-title">AWS in<span>a box.</span></h1>
             <p class="lede">
-              One <strong>docker-compose up</strong> and LocalStack is running
+              One <strong>docker compose up</strong> and LocalStack is running
               on your laptop,
               <strong
-                >with your S3 buckets and SQS queues already created</strong
+                >with your buckets, queues, topics, tables and secrets already
+                created</strong
               >. No cloud account, no bill, no clicking around a console.
             </p>
             <div class="actions">
@@ -1034,7 +1108,7 @@
             <ul class="specs" aria-label="Key facts">
               <li>:4566 gateway</li>
               <li>127.0.0.1 only</li>
-              <li>persists to ./volume</li>
+              <li>no account needed</li>
               <li>MIT</li>
             </ul>
           </div>
@@ -1048,12 +1122,13 @@
                   <div class="cable"></div>
                 </div>
               </div>
-              <div class="cont sqs" id="cSqs">
-                SQS QUEUE<small>QUEUE_NAME</small>
+              <div class="cont sqs" id="cSqs">SQS<small>orders</small></div>
+              <div class="cont s3" id="cS3">S3<small>uploads</small></div>
+              <div class="cont sns" id="cSns">
+                SNS<small>order-events</small>
               </div>
-              <div class="cont s3" id="cS3">
-                S3 BUCKET<small>bucket-name</small>
-              </div>
+              <div class="cont ddb" id="cDdb">DDB<small>users</small></div>
+              <div class="cont sec" id="cSec">SECRET<small>app/db</small></div>
               <div class="base" id="base">
                 <span class="dot"></span>localstack · :4566
               </div>
@@ -1073,60 +1148,60 @@
       <section id="manifest" aria-labelledby="man-title">
         <div class="wrap">
           <p class="kicker">Cargo manifest</p>
-          <h2 id="man-title">Five small files. <em>That's the lot.</em></h2>
+          <h2 id="man-title">Three things to read. <em>That's the lot.</em></h2>
           <div class="manifest">
-            <article class="crate w3 reveal">
-              <p class="file">Dockerfile<small>IMAGE</small></p>
-              <h3>LocalStack, tuned for two services</h3>
+            <article class="crate w2 reveal" style="--c: var(--blue)">
+              <p class="file">docker-compose.yml<small>COMPOSE</small></p>
+              <h3>Pinned image, one port</h3>
               <p>
-                Built on the official <code>localstack/localstack</code> image.
+                No custom image to build. Compose pulls LocalStack and mounts
+                the scripts.
               </p>
               <ul>
-                <li><code>SERVICES=s3,sqs</code> starts only what you use</li>
                 <li>
-                  <code>PERSISTENCE=s3,sqs</code> keeps data across restarts
+                  <code>localstack/localstack:4.14.0</code> by default, no
+                  account
                 </li>
+                <li><code>4566</code> bound to <code>127.0.0.1</code> only</li>
                 <li>
-                  <code>dos2unix</code> fixes Windows line endings in the
-                  scripts
+                  Turns <code>healthy</code> once every init script has run
                 </li>
               </ul>
             </article>
-            <article class="crate w3 reveal" style="--c: var(--blue)">
-              <p class="file">docker-compose.yml<small>COMPOSE</small></p>
-              <h3>Ports, volume, done</h3>
-              <p>
-                Everything is bound to <code>127.0.0.1</code>, so nothing is
-                exposed to your network.
-              </p>
+            <article class="crate w2 reveal">
+              <p class="file">env.example<small>CONFIG</small></p>
+              <h3>Your resources, as lists</h3>
+              <p>Copy it to <code>.env</code> and name what you need.</p>
               <ul>
-                <li><code>4566</code>: the LocalStack gateway</li>
-                <li><code>4510–4559</code>: the external services range</li>
                 <li>
-                  <code>./volume</code> holds state; rename the container with
-                  <code>LOCALSTACK_DOCKER_NAME</code>
+                  <code>S3_BUCKETS</code>, <code>SQS_QUEUES</code> (<code
+                    >.fifo</code
+                  >
+                  works)
                 </li>
+                <li>
+                  <code>SNS_TOPICS</code> and
+                  <code>SNS_SUBSCRIPTIONS</code> into queues
+                </li>
+                <li><code>DYNAMODB_TABLES</code> and <code>SECRETS</code></li>
               </ul>
             </article>
             <article class="crate w2 reveal" style="--c: #2f9e44">
-              <p class="file">init.sh<small>ENTRYPOINT</small></p>
-              <h3>Boot, then provision</h3>
+              <p class="file">init/<small>READY.D</small></p>
+              <h3>Five scripts, run on ready</h3>
               <p>
-                Starts the original LocalStack entrypoint in the background,
-                then runs each child script in order.
+                LocalStack's own startup hook runs them in order once its
+                services are up.
               </p>
-            </article>
-            <article class="crate w2 reveal" style="--c: var(--blue)">
-              <p class="file">sqs.sh<small>QUEUES</small></p>
-              <h3>Your queues</h3>
-              <p>A <code>create_queue</code> helper. Call it once per queue.</p>
-            </article>
-            <article class="crate w2 reveal">
-              <p class="file">s3.sh<small>BUCKETS</small></p>
-              <h3>Your buckets</h3>
-              <p>
-                A <code>create_s3_bucket</code> helper. Call it once per bucket.
-              </p>
+              <ul>
+                <li>
+                  <code>01-sqs</code>, <code>02-s3</code>, <code>03-sns</code>
+                </li>
+                <li>
+                  <code>04-dynamodb</code>, <code>05-secretsmanager</code>
+                </li>
+                <li>Each checks before it creates, so a restart is safe</li>
+              </ul>
             </article>
           </div>
         </div>
@@ -1139,26 +1214,26 @@
           <ol class="boot">
             <li class="reveal">
               <span class="n">01</span>
-              <h3>Build</h3>
+              <h3>Pull</h3>
               <p>
-                Compose builds the image and copies
-                <span class="inl">scripts/</span> into it.
+                Compose pulls the pinned LocalStack image. There is no build
+                step.
               </p>
             </li>
             <li class="reveal">
               <span class="n">02</span>
               <h3>Start</h3>
               <p>
-                <span class="inl">init.sh</span> runs as the entrypoint and
-                launches LocalStack in the background.
+                S3, SQS, SNS, DynamoDB and Secrets Manager come up on
+                <span class="inl">:4566</span>.
               </p>
             </li>
             <li class="reveal">
               <span class="n">03</span>
               <h3>Provision</h3>
               <p>
-                <span class="inl">sqs.sh</span> then
-                <span class="inl">s3.sh</span> create your resources with
+                The <span class="inl">init/</span> scripts read your lists from
+                <span class="inl">.env</span> and create each resource with
                 <span class="inl">awslocal</span>.
               </p>
             </li>
@@ -1166,7 +1241,7 @@
               <span class="n">04</span>
               <h3>Use it</h3>
               <p>
-                Point any AWS SDK or the CLI at
+                The container turns healthy. Point any AWS SDK or the CLI at
                 <span class="inl">localhost:4566</span>.
               </p>
             </li>
@@ -1177,7 +1252,7 @@
       <section id="stack" aria-labelledby="stack-title" style="padding-top: 0">
         <div class="wrap">
           <p class="kicker">Stack your own</p>
-          <h2 id="stack-title">Name it. <em>Paste one line.</em></h2>
+          <h2 id="stack-title">Name it. <em>Add it to the list.</em></h2>
           <div class="builder">
             <div>
               <div class="tabs" role="tablist" aria-label="Resource type">
@@ -1197,13 +1272,37 @@
                 >
                   S3 bucket
                 </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-kind="sns"
+                >
+                  SNS topic
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-kind="ddb"
+                >
+                  DynamoDB table
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected="false"
+                  data-kind="sec"
+                >
+                  Secret
+                </button>
               </div>
               <div class="field">
                 <label for="resName" id="resLabel">Queue name</label>
                 <input
                   id="resName"
-                  value="orders"
-                  maxlength="80"
+                  value="payments"
+                  maxlength="600"
                   autocomplete="off"
                   spellcheck="false"
                   aria-describedby="resHint"
@@ -1211,15 +1310,15 @@
                 <p class="hint" id="resHint"></p>
               </div>
               <p class="note">
-                The line goes at the bottom of the script. On the next
-                <strong>docker-compose up --build</strong>, the resource is
-                created as LocalStack boots.
+                Paste the line over the one in <strong>.env</strong>. On the
+                next <strong>docker compose up</strong>, the resource is created
+                as LocalStack boots.
               </p>
             </div>
             <div>
               <div class="code">
                 <div class="head">
-                  <span id="fileName">scripts/sqs.sh</span
+                  <span>.env</span
                   ><button class="copy" type="button" data-copy="addLine">
                     <svg
                       class="ic"
@@ -1238,9 +1337,10 @@
                     ><span>Copy line</span>
                   </button>
                 </div>
-                <pre><code><span class="c" id="ctxTop"># Create queues</span>
-<span class="dim" id="ctxOld">create_queue "QUEUE_NAME"</span>
-<span class="add"><span id="addLine">create_queue "orders"</span></span></code></pre>
+                <pre><code><span class="c" id="ctxTop"># before</span>
+<span class="dim" id="ctxOld"></span>
+<span class="c"># after</span>
+<span class="add"><span id="addLine"></span></span></code></pre>
               </div>
               <div class="code">
                 <div class="head">
@@ -1339,6 +1439,57 @@
         </div>
       </section>
 
+      <section id="uses" aria-labelledby="uses-title" style="padding-top: 0">
+        <div class="wrap">
+          <p class="kicker">When you'd reach for it</p>
+          <h2 id="uses-title">Real AWS calls. <em>No real AWS.</em></h2>
+          <div class="uses">
+            <article class="use reveal">
+              <h3>Building offline</h3>
+              <p>
+                Write and run S3, SQS and DynamoDB code on a train or a flight.
+                Nothing leaves your laptop.
+              </p>
+            </article>
+            <article class="use reveal">
+              <h3>Tests in CI</h3>
+              <p>
+                Start it as a service, wait for healthy, run integration tests.
+                No AWS keys in your pipeline.
+              </p>
+            </article>
+            <article class="use reveal">
+              <h3>A new joiner's first day</h3>
+              <p>
+                One clone, one <span class="inl">.env</span>, one command, and
+                every queue and table the app expects is there.
+              </p>
+            </article>
+            <article class="use reveal">
+              <h3>Event-driven prototypes</h3>
+              <p>
+                Wire an SNS topic into SQS queues and watch the fan-out work
+                before you write any Terraform.
+              </p>
+            </article>
+            <article class="use reveal">
+              <h3>Breaking things safely</h3>
+              <p>
+                Delete a bucket, flood a queue, drop a table. Restart and it's
+                all back, with no bill and no outage.
+              </p>
+            </article>
+            <article class="use reveal">
+              <h3>Secrets without secrets</h3>
+              <p>
+                Code that reads Secrets Manager runs locally against placeholder
+                values, not production credentials.
+              </p>
+            </article>
+          </div>
+        </div>
+      </section>
+
       <section id="start" aria-labelledby="start-title" style="padding-top: 0">
         <div class="wrap">
           <p class="kicker">Get started</p>
@@ -1350,26 +1501,27 @@
                 Docker Desktop on Mac or Windows; Docker plus the Compose plugin
                 on Linux.
               </p>
-              <code>docker -v &amp;&amp; docker-compose -v</code>
+              <code>docker compose version</code>
             </li>
             <li class="reveal">
-              <h3>Pull LocalStack</h3>
-              <p>Grab the image once.</p>
-              <code>docker pull localstack/localstack</code>
+              <h3>Clone and configure</h3>
+              <p>Copy the example, then name your resources.</p>
+              <code>cp env.example .env</code>
             </li>
             <li class="reveal">
-              <h3>Clone and run</h3>
-              <p>From the folder with docker-compose.yml.</p>
-              <code>docker-compose up --build</code>
+              <h3>Run</h3>
+              <p>Returns once every resource is created.</p>
+              <code>docker compose up -d --wait</code>
             </li>
           </ol>
           <p class="note">
-            <strong>Before you run it:</strong> replace
-            <span class="inl">QUEUE_NAME</span> in
-            <span class="inl">sqs.sh</span> and
-            <span class="inl">bucket-name</span> in
-            <span class="inl">s3.sh</span> with your own names, or add new lines
-            with the builder above.
+            <strong>Why 4.14.0?</strong> Since March 2026, newer LocalStack
+            images need a free account and an auth token. 4.14.0 is the last
+            free Community image: it runs with no account, but no longer gets
+            updates. For the current image, set
+            <span class="inl">LOCALSTACK_IMAGE</span> and
+            <span class="inl">LOCALSTACK_AUTH_TOKEN</span> in
+            <span class="inl">.env</span>.
           </p>
         </div>
       </section>
@@ -1456,29 +1608,53 @@
           });
         }
 
-        // Builder: validated names, generated line
+        // Builder: validated entries, generated .env line
         var KINDS = {
           sqs: {
             label: "Queue name",
-            file: "scripts/sqs.sh",
-            top: "# Create queues",
-            old: 'create_queue "QUEUE_NAME"',
-            fn: "create_queue",
+            env: "SQS_QUEUES",
+            base: "orders,orders-dlq,events.fifo",
+            sample: "payments",
             verify: "docker exec localstack awslocal sqs list-queues",
-            max: 80,
             ok: /^[A-Za-z0-9_-]{1,80}(\.fifo)?$/,
             rule: "Up to 80 letters, numbers, hyphens or underscores. FIFO queues end in .fifo.",
           },
           s3: {
             label: "Bucket name",
-            file: "scripts/s3.sh",
-            top: "# Create bucket",
-            old: 'create_s3_bucket "bucket-name"',
-            fn: "create_s3_bucket",
+            env: "S3_BUCKETS",
+            base: "uploads,reports",
+            sample: "my-uploads",
             verify: "docker exec localstack awslocal s3 ls",
-            max: 63,
             ok: /^(?!xn--)(?!.*\.\.)[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/,
             rule: "3 to 63 lowercase letters, numbers, dots or hyphens, starting and ending with a letter or number.",
+          },
+          sns: {
+            label: "Topic name",
+            env: "SNS_TOPICS",
+            base: "order-events",
+            sample: "user-events",
+            verify: "docker exec localstack awslocal sns list-topics",
+            ok: /^[A-Za-z0-9_-]{1,256}$/,
+            rule: "Up to 256 letters, numbers, hyphens or underscores. Subscribe a queue with SNS_SUBSCRIPTIONS=topic:queue.",
+          },
+          ddb: {
+            label: "Table, as name:key or name:key:sortKey",
+            env: "DYNAMODB_TABLES",
+            base: "users:id,sessions:userId:createdAt",
+            sample: "orders:orderId",
+            verify: "docker exec localstack awslocal dynamodb list-tables",
+            ok: /^[A-Za-z0-9_.-]{3,255}:[A-Za-z0-9_.-]{1,255}(:[A-Za-z0-9_.-]{1,255})?$/,
+            rule: "A 3 to 255 character table name, then : and a partition key, and optionally : and a sort key. Keys are strings.",
+          },
+          sec: {
+            label: "Secret, as name=value",
+            env: "SECRETS",
+            base: "app/db-password=localpass",
+            sample: "app/api-key=local-only",
+            verify:
+              "docker exec localstack awslocal secretsmanager list-secrets",
+            ok: /^[A-Za-z0-9\/_+.@-]{1,512}=[^,]+$/,
+            rule: "A name of letters, numbers and / _ + . @ -, then = and a value with no commas. Local placeholders only.",
           },
         };
         var kind = "sqs",
@@ -1493,70 +1669,61 @@
             good = k.ok.test(v);
           input.setAttribute("aria-invalid", String(!good && v !== ""));
           hint.textContent =
-            good || v === "" ? k.rule : "That name won't work. " + k.rule;
+            good || v === "" ? k.rule : "That won't work. " + k.rule;
           hint.className = good || v === "" ? "hint" : "hint bad";
           byId("addLine").textContent =
-            k.fn + ' "' + (good ? v : v ? "…" : "") + '"';
+            k.env + "=" + k.base + (good ? "," + v : v ? ",…" : "");
+        };
+        var select = function (b) {
+          kind = b.dataset.kind;
+          document.querySelectorAll("[data-kind]").forEach(function (o) {
+            o.setAttribute("aria-selected", String(o === b));
+          });
+          var k = KINDS[kind];
+          byId("resLabel").textContent = k.label;
+          byId("ctxOld").textContent = k.env + "=" + k.base;
+          byId("verify").textContent = k.verify;
+          input.value = k.sample;
+          update();
         };
         document.querySelectorAll("[data-kind]").forEach(function (b) {
           b.addEventListener("click", function () {
-            kind = b.dataset.kind;
-            document.querySelectorAll("[data-kind]").forEach(function (o) {
-              o.setAttribute("aria-selected", String(o === b));
-            });
-            var k = KINDS[kind];
-            byId("resLabel").textContent = k.label;
-            byId("fileName").textContent = k.file;
-            byId("ctxTop").textContent = k.top;
-            byId("ctxOld").textContent = k.old;
-            byId("verify").textContent = k.verify;
-            input.maxLength = k.max;
-            input.value = kind === "sqs" ? "orders" : "my-uploads";
-            update();
+            select(b);
           });
         });
         input.addEventListener("input", update);
-        update();
+        select(document.querySelector('[data-kind="sqs"]'));
 
         // Hero: boot log + crane
         var log = byId("log"),
           base = byId("base"),
-          trolley = byId("trolley"),
-          sqs = byId("cSqs"),
-          s3 = byId("cS3");
+          trolley = byId("trolley");
+        var CONTS = {
+          sqs: [byId("cSqs"), "20%"],
+          s3: [byId("cS3"), "35%"],
+          sns: [byId("cSns"), "50%"],
+          ddb: [byId("cDdb"), "65%"],
+          sec: [byId("cSec"), "80%"],
+        };
         var LINES = [
-          ["$ docker-compose up --build", "p"],
-          ["[+] Building localstack", "dim"],
-          ["Container localstack  Started", "ok"],
-          ["++ Inside Init Script.", ""],
-          ["++ Running the original entrypoint in the background.", ""],
-          ["++ Importing and running the child scripts.", "", "up"],
-          ["++ Creating SQS Queues now...", "", "craneL"],
-          ['{ "QueueUrl": ".../000000000000/QUEUE_NAME" }', "js", "sqs"],
-          ["++ SQS Queues creation finished...", ""],
-          ["++ Creating S3 bucket now...", "", "craneR"],
-          ['{ "Location": "/bucket-name" }', "js", "s3"],
-          ["++ S3 bucket creation finished...", "ok", "home"],
+          ["$ docker compose up -d --wait", "p"],
+          ["Container localstack  Started", "ok", "up"],
+          ["++ SQS queue ready: orders", "", "sqs"],
+          ["++ S3 bucket ready: uploads", "", "s3"],
+          ["++ SNS topic ready: order-events", "", "sns"],
+          ["++ SNS subscription ready: order-events -> orders", "js"],
+          ["++ DynamoDB table ready: users", "", "ddb"],
+          ["++ Secret ready: app/db-password", "", "sec"],
+          ["Ready.", "dim"],
+          ["Container localstack  Healthy", "ok", "home"],
         ];
         var act = function (a) {
           if (a === "up") base.classList.add("up");
-          if (a === "craneL") {
-            trolley.style.left = "32%";
-            trolley.style.setProperty("--drop", "90px");
-          }
-          if (a === "craneR") {
-            trolley.style.left = "68%";
-            trolley.style.setProperty("--drop", "90px");
-          }
-          if (a === "sqs") {
-            sqs.classList.add("in");
-            trolley.style.setProperty("--drop", "20px");
-          }
-          if (a === "s3") {
-            s3.classList.add("in");
-            trolley.style.setProperty("--drop", "20px");
-          }
           if (a === "home") trolley.style.left = "50%";
+          if (CONTS[a]) {
+            trolley.style.left = CONTS[a][1];
+            CONTS[a][0].classList.add("in");
+          }
         };
         var line = function (l) {
           var d = document.createElement("div");
@@ -1575,11 +1742,12 @@
           if (i === 0) {
             log.replaceChildren();
             base.classList.remove("up");
-            sqs.classList.remove("in");
-            s3.classList.remove("in");
+            Object.keys(CONTS).forEach(function (k) {
+              CONTS[k][0].classList.remove("in");
+            });
           }
           line(LINES[i]);
-          var wait = i === 0 ? 900 : LINES[i][2] ? 1100 : 520;
+          var wait = i === 0 ? 900 : LINES[i][2] ? 1000 : 520;
           i = (i + 1) % LINES.length;
           setTimeout(tick, i === 0 ? 4200 : wait);
         };

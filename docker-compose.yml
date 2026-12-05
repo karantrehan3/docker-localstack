@@ -1,13 +1,23 @@
-version: "3.8"
-
 services:
   localstack:
-    build: .
+    image: ${LOCALSTACK_IMAGE:-localstack/localstack:4.14.0}
     container_name: "${LOCALSTACK_DOCKER_NAME:-localstack}"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - SERVICES=${SERVICES:-s3,sqs,sns,dynamodb,secretsmanager}
+      - AWS_DEFAULT_REGION=${AWS_DEFAULT_REGION:-us-east-1}
+      - DEBUG=${DEBUG:-0}
+      - LOCALSTACK_AUTH_TOKEN=${LOCALSTACK_AUTH_TOKEN:-}
     ports:
-      - "127.0.0.1:4566:4566" # LocalStack Gateway
-      - "127.0.0.1:4510-4559:4510-4559" # external services port range
-      # LocalStack configuration: https://docs.localstack.cloud/references/configuration/
+      - "127.0.0.1:4566:4566" # LocalStack gateway, every service on one port
     volumes:
+      - "./init:/etc/localstack/init/ready.d:ro"
       - "${LOCALSTACK_VOLUME_DIR:-./volume}:/var/lib/localstack"
-      - "/var/run/docker.sock:/var/run/docker.sock"
+    healthcheck:
+      test: ["CMD-SHELL", "curl -fs http://localhost:4566/_localstack/init/ready | grep -q '\"completed\": *true'"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 10s
