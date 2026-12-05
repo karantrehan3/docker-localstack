@@ -885,6 +885,19 @@
           transform: none;
         }
       }
+      /* contrast fixes */
+      :root:not([data-theme="dark"]) {
+        --orange: #b83c0b;
+      }
+      :root:not([data-theme="dark"]) .crate[style*="2f9e44"] .file {
+        color: #237a34;
+      }
+      :root[data-theme="dark"] .btn.or {
+        color: #14181d;
+      }
+      .code .c {
+        color: #8794a2;
+      }
     </style>
   </head>
   <body>
